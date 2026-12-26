@@ -30,9 +30,6 @@ public class Settings extends YamlConfig {
   public String VERSION = BuildConstants.LIMBO_VERSION;
 
   @Final
-  public String PROJECT_VERSION = BuildConstants.PROJECT_VERSION;
-
-  @Final
   public String GIT_HASH = BuildConstants.GIT_HASH;
 
   @Comment({
@@ -56,9 +53,9 @@ public class Settings extends YamlConfig {
 
     @Comment({
         "Brand string sent by LimboAPI to clients.",
-        "Available placeholders: {VERSION}, {VERSION_LIMBO}, {VERSION_PROJECT}, {GIT_HASH}, {LIMBO_NAME}"
+        "Available placeholders: {VERSION}, {VERSION_LIMBO}, {GIT_HASH}, {LIMBO_NAME}"
     })
-    public String BRAND_NAME = "LimboAPI-({VERSION})-(git:{GIT_HASH})";
+    public String BRAND_NAME = "LimboAPI({VERSION})_git:({GIT_HASH})";
 
     @Comment({
         "Restrict incoming connections to [ALLOWED_MIN_VERSION, ALLOWED_MAX_VERSION].",
