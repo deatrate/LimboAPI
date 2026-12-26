@@ -211,10 +211,12 @@ sourceSets {
 }
 
 tasks.register("downloadManifest") {
-  this.println("> Downloading version manifest...")
-  versionManifestFile.getParentFile().mkdirs()
-  if (checkIsCacheValid(versionManifestFile)) {
-    FileUtils.copyURLToFile(new URL(manifestUrl), versionManifestFile)
+  doLast {
+    this.println("> Downloading version manifest...")
+    versionManifestFile.getParentFile().mkdirs()
+    if (checkIsCacheValid(versionManifestFile)) {
+      FileUtils.copyURLToFile(new URL(manifestUrl), versionManifestFile)
+    }
   }
 }
 
@@ -717,38 +719,74 @@ void generateTags(File targetDir, Map<MinecraftVersion, File> tagDirs) {
   }
 }
 
+List<String> requiredMappingFiles = [
+  "blockentities_mapping.json",
+  "blocks.json",
+  "blocks_mapping.json",
+  "blockstates.json",
+  "blockstates_mapping.json",
+  "data_component_types.json",
+  "data_component_types_mapping.json",
+  "defaultblockproperties.json",
+  "items.json",
+  "items_mapping.json",
+  "legacyblocks.json",
+  "tags.json"
+]
+
+boolean allGeneratedMappingsPresent(File targetDir, List<String> requiredFiles) {
+  return requiredFiles.every { String name ->
+    File f = new File(targetDir, name)
+    return f.exists() && f.length() > 0
+  }
+}
+
 tasks.register("generateMappings") {
-  dependsOn(downloadManifest)
-
   File targetDir = new File(generatedDir, "mapping")
-  targetDir.mkdirs()
+  boolean skipGen = project.findProperty("skipGenerateMappings")?.toString()?.toBoolean() ?: false
+  boolean mappingsReady = allGeneratedMappingsPresent(targetDir, requiredMappingFiles)
+  if (!mappingsReady && !skipGen) {
+    dependsOn(downloadManifest)
+  }
 
-  this.println("> Generating Minecraft data...")
+  doLast {
+    if (allGeneratedMappingsPresent(targetDir, requiredMappingFiles)) {
+      this.println("> Using existing generated Minecraft mappings in ${targetDir}")
+      return
+    }
+    if (skipGen) {
+      throw new GradleException("Missing generated mappings in ${targetDir} and skipGenerateMappings=true")
+    }
 
-  Map<MinecraftVersion, File> generated = Arrays.stream(MinecraftVersion.values())
-          .dropWhile({ it < MinecraftVersion.MINECRAFT_1_13 })
-          .collect(Collectors.toMap(Function.identity(), this::generateData))
+    targetDir.mkdirs()
 
-  Map<MinecraftVersion, Object> blockReports = generated.collectEntries({ version, directory ->
-    [version, new JsonSlurper().parse(new File(directory, "reports/blocks.json"))]
-  })
+    this.println("> Generating Minecraft data...")
 
-  this.generateBlockMappings(targetDir, blockReports)
+    Map<MinecraftVersion, File> generated = Arrays.stream(MinecraftVersion.values())
+            .dropWhile({ it < MinecraftVersion.MINECRAFT_1_13 })
+            .collect(Collectors.toMap(Function.identity(), this::generateData))
 
-  Map<MinecraftVersion, Object> registriesReports = generated
-          .findAll({ it.getKey() >= MinecraftVersion.MINECRAFT_1_14 })
-          .collectEntries({ version, directory ->
-            [version, new JsonSlurper().parse(new File(directory, "reports/registries.json"))]
-          })
+    Map<MinecraftVersion, Object> blockReports = generated.collectEntries({ version, directory ->
+      [version, new JsonSlurper().parse(new File(directory, "reports/blocks.json"))]
+    })
 
-  this.generateRegistryMappings(targetDir, registriesReports)
+    this.generateBlockMappings(targetDir, blockReports)
 
-  Map<MinecraftVersion, File> tags = generated
-          .collectEntries({ version, directory ->
-            [version, new File(directory, "data/minecraft/tags")]
-          })
+    Map<MinecraftVersion, Object> registriesReports = generated
+            .findAll({ it.getKey() >= MinecraftVersion.MINECRAFT_1_14 })
+            .collectEntries({ version, directory ->
+              [version, new JsonSlurper().parse(new File(directory, "reports/registries.json"))]
+            })
 
-  this.generateTags(targetDir, tags)
+    this.generateRegistryMappings(targetDir, registriesReports)
+
+    Map<MinecraftVersion, File> tags = generated
+            .collectEntries({ version, directory ->
+              [version, new File(directory, "data/minecraft/tags")]
+            })
+
+    this.generateTags(targetDir, tags)
+  }
 }
 
 processResources.dependsOn(generateMappings)

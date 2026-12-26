@@ -88,10 +88,12 @@ val versionStringProvider = provider {
 
 val copyTask by tasks.register<Copy>("generateTemplates") {
     val versionString = versionStringProvider.get()
+    val projectVersionString = project.findProperty("projectVersion")?.toString() ?: "1.0.0"
     inputs.property("version", versionString)
+    inputs.property("projectVersion", projectVersionString)
     from(file("src/main/templates"))
     into(layout.buildDirectory.dir("generated/sources/templates"))
-    expand("version" to versionString)
+    expand("version" to versionString, "projectVersion" to projectVersionString)
 }
 
 sourceSets.main.configure {

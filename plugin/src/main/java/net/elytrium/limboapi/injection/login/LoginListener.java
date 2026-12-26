@@ -34,7 +34,9 @@
 
 package net.elytrium.limboapi.injection.login;
 
+import com.velocitypowered.api.event.PostOrder;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.PreLoginEvent;
 import com.velocitypowered.api.event.player.GameProfileRequestEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
@@ -102,6 +104,19 @@ public class LoginListener {
   public LoginListener(LimboAPI plugin, VelocityServer server) {
     this.plugin = plugin;
     this.server = server;
+  }
+
+  @Subscribe(order = PostOrder.FIRST)
+  public void hookPreLogin(PreLoginEvent event) {
+    if (!event.getResult().isAllowed() || !Settings.IMP.MAIN.ENFORCE_ALLOWED_VERSIONS) {
+      return;
+    }
+    ProtocolVersion version = event.getConnection().getProtocolVersion();
+    if (!this.plugin.isVersionAllowed(version)) {
+      event.setResult(PreLoginEvent.PreLoginComponentResult.denied(
+          LimboAPI.getSerializer().deserialize(Settings.IMP.MAIN.MESSAGES.UNSUPPORTED_VERSION)
+      ));
+    }
   }
 
   @Subscribe

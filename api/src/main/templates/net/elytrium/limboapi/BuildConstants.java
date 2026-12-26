@@ -11,4 +11,5 @@ package net.elytrium.limboapi;
 public class BuildConstants {
 
   public static final String LIMBO_VERSION = "${version}";
+  public static final String PROJECT_VERSION = "${projectVersion}";
 }

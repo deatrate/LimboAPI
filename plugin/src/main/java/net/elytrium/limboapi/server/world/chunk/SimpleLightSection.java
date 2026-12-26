@@ -98,6 +98,36 @@ public class SimpleLightSection implements LightSection {
     return pos >= 0 && pos <= 15;
   }
 
+  /**
+   * Replaces block light storage with a uniform light level without mutating shared constants.
+   */
+  public void fillBlockLight(int level) {
+    Preconditions.checkArgument(level >= 0 && level <= 15, "light should be between 0 and 15");
+    if (level == 0) {
+      this.blockLight = NO_LIGHT;
+    } else if (level == 15) {
+      this.blockLight = ALL_LIGHT;
+    } else {
+      this.blockLight = new NibbleArray3D(SimpleChunk.MAX_BLOCKS_PER_SECTION, level);
+    }
+    this.lastUpdate = System.nanoTime();
+  }
+
+  /**
+   * Replaces sky light storage with a uniform light level without mutating shared constants.
+   */
+  public void fillSkyLight(int level) {
+    Preconditions.checkArgument(level >= 0 && level <= 15, "light should be between 0 and 15");
+    if (level == 0) {
+      this.skyLight = NO_LIGHT;
+    } else if (level == 15) {
+      this.skyLight = ALL_LIGHT;
+    } else {
+      this.skyLight = new NibbleArray3D(SimpleChunk.MAX_BLOCKS_PER_SECTION, level);
+    }
+    this.lastUpdate = System.nanoTime();
+  }
+
   @Override
   public long getLastUpdate() {
     return this.lastUpdate;

@@ -162,14 +162,22 @@ public class SimpleChunk implements VirtualChunk {
   @Override
   public void fillBlockLight(@IntRange(from = 0, to = 15) int level) {
     for (LightSection lightSection : this.light) {
-      lightSection.getBlockLight().fill(level);
+      if (lightSection instanceof SimpleLightSection simple) {
+        simple.fillBlockLight(level);
+      } else {
+        lightSection.getBlockLight().fill(level);
+      }
     }
   }
 
   @Override
   public void fillSkyLight(@IntRange(from = 0, to = 15) int level) {
     for (LightSection lightSection : this.light) {
-      lightSection.getSkyLight().fill(level);
+      if (lightSection instanceof SimpleLightSection simple) {
+        simple.fillSkyLight(level);
+      } else {
+        lightSection.getSkyLight().fill(level);
+      }
     }
   }
 

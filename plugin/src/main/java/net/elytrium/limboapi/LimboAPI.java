@@ -160,6 +160,8 @@ public class LimboAPI implements LimboFactory {
   private PreparedPacketFactory loginPreparedPacketFactory;
   private ProtocolVersion minVersion;
   private ProtocolVersion maxVersion;
+  private ProtocolVersion allowedMinVersion;
+  private ProtocolVersion allowedMaxVersion;
   private LoginListener loginListener;
   private boolean compressionEnabled;
   private EventManagerHook eventManagerHook;
@@ -308,13 +310,20 @@ public class LimboAPI implements LimboFactory {
   }
 
   private void reloadVersion() {
-    if (Settings.IMP.MAIN.PREPARE_MAX_VERSION.equals("LATEST")) {
-      this.maxVersion = ProtocolVersion.MAXIMUM_VERSION;
-    } else {
-      this.maxVersion = ProtocolVersion.valueOf("MINECRAFT_" + Settings.IMP.MAIN.PREPARE_MAX_VERSION);
-    }
+    this.maxVersion = this.parseProtocolVersion(Settings.IMP.MAIN.PREPARE_MAX_VERSION, ProtocolVersion.MAXIMUM_VERSION);
+    this.minVersion = this.parseProtocolVersion(Settings.IMP.MAIN.PREPARE_MIN_VERSION, ProtocolVersion.MINIMUM_VERSION);
+    this.allowedMinVersion = this.parseProtocolVersion(Settings.IMP.MAIN.ALLOWED_MIN_VERSION, this.minVersion);
+    this.allowedMaxVersion = this.parseProtocolVersion(Settings.IMP.MAIN.ALLOWED_MAX_VERSION, this.maxVersion);
 
-    this.minVersion = ProtocolVersion.valueOf("MINECRAFT_" + Settings.IMP.MAIN.PREPARE_MIN_VERSION);
+    if (this.allowedMinVersion.compareTo(this.allowedMaxVersion) > 0) {
+      LOGGER.warn(
+          "ALLOWED_MIN_VERSION ({}) is newer than ALLOWED_MAX_VERSION ({}); swapping range.",
+          this.allowedMinVersion, this.allowedMaxVersion
+      );
+      ProtocolVersion tmp = this.allowedMinVersion;
+      this.allowedMinVersion = this.allowedMaxVersion;
+      this.allowedMaxVersion = tmp;
+    }
 
     if (ProtocolVersion.MAXIMUM_VERSION.compareTo(this.maxVersion) > 0 || ProtocolVersion.MINIMUM_VERSION.compareTo(this.minVersion) < 0) {
       LOGGER.warn(
@@ -323,6 +332,64 @@ public class LimboAPI implements LimboFactory {
               + " versions, modify the plugins/limboapi/config.yml file if you want the plugin to work with other versions."
       );
     }
+  }
+
+  private ProtocolVersion parseProtocolVersion(String raw, ProtocolVersion fallback) {
+    if (raw == null || raw.isBlank()) {
+      return fallback;
+    }
+
+    String trimmed = raw.trim();
+    if (trimmed.equalsIgnoreCase("LATEST")) {
+      return ProtocolVersion.MAXIMUM_VERSION;
+    }
+
+    String normalized = trimmed.toUpperCase(java.util.Locale.ROOT).replace('.', '_');
+    if (normalized.startsWith("MINECRAFT_")) {
+      normalized = normalized.substring("MINECRAFT_".length());
+    }
+
+    try {
+      return ProtocolVersion.valueOf("MINECRAFT_" + normalized);
+    } catch (IllegalArgumentException ignored) {
+      String dotForm = trimmed.replace('_', '.');
+      for (ProtocolVersion candidate : ProtocolVersion.values()) {
+        if (candidate == ProtocolVersion.UNKNOWN) {
+          continue;
+        }
+        if (dotForm.equalsIgnoreCase(candidate.getVersionIntroducedIn())
+            || dotForm.equalsIgnoreCase(candidate.getMostRecentSupportedVersion())
+            || candidate.getVersionsSupportedBy().contains(dotForm)) {
+          return candidate;
+        }
+      }
+      LOGGER.warn("Unknown protocol version '{}' in config.yml, using fallback '{}'.", raw, fallback);
+      return fallback;
+    }
+  }
+
+  /**
+   * Checks whether the given client protocol version falls within the configured allowed range.
+   */
+  public boolean isVersionAllowed(ProtocolVersion version) {
+    if (version == null || version == ProtocolVersion.UNKNOWN) {
+      return false;
+    }
+    return version.compareTo(this.allowedMinVersion) >= 0 && version.compareTo(this.allowedMaxVersion) <= 0;
+  }
+
+  /**
+   * Formats the configured server brand template for a virtual limbo server.
+   */
+  public String formatBrand(String limboName) {
+    String template = Settings.IMP.MAIN.BRAND_NAME;
+    if (template == null) {
+      return "";
+    }
+    return template
+        .replace("{VERSION_LIMBO}", Settings.IMP.VERSION)
+        .replace("{VERSION_PROJECT}", Settings.IMP.PROJECT_VERSION)
+        .replace("{LIMBO_NAME}", limboName == null ? "" : limboName);
   }
 
   public void reloadPreparedPacketFactory() {

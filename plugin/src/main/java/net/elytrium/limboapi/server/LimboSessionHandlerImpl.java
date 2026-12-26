@@ -122,6 +122,11 @@ public class LimboSessionHandlerImpl implements MinecraftSessionHandler {
       this.settings = sessionHandler.getSettings();
       this.brand = sessionHandler.getBrand();
       this.modList = sessionHandler.getModList();
+      this.keepAliveKey = sessionHandler.keepAliveKey;
+      this.keepAlivePending = sessionHandler.keepAlivePending;
+      this.keepAlivesSkipped = sessionHandler.keepAlivesSkipped;
+      this.keepAliveSentTime = sessionHandler.keepAliveSentTime;
+      this.ping = sessionHandler.ping;
     }
   }
 
@@ -144,7 +149,7 @@ public class LimboSessionHandlerImpl implements MinecraftSessionHandler {
 
     this.keepAliveTask = player.getScheduledExecutor().scheduleAtFixedRate(() -> {
       MinecraftConnection connection = this.player.getConnection();
-      if (connection.isClosed()) {
+      if (connection.isClosed() || connection.getActiveSessionHandler() != this) {
         this.keepAliveTask.cancel(true);
         return;
       }
@@ -429,6 +434,21 @@ public class LimboSessionHandlerImpl implements MinecraftSessionHandler {
 
     if (Settings.IMP.MAIN.LOGGING_ENABLED) {
       LimboAPI.getLogger().warn("{} sent too big packet. (type: {}, length: {})", this.player, type, length);
+    }
+  }
+
+  public void releaseForSwitch() {
+    if (this.keepAliveTask != null) {
+      this.keepAliveTask.cancel(true);
+    }
+
+    if (this.respawnTask != null) {
+      this.respawnTask.cancel(true);
+    }
+
+    if (this.counted) {
+      this.counted = false;
+      this.limbo.onDisconnect();
     }
   }
 

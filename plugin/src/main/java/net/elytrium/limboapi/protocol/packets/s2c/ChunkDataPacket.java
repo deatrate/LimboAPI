@@ -202,20 +202,21 @@ public class ChunkDataPacket implements MinecraftPacket {
           }
         }
         if (version.compareTo(ProtocolVersion.MINECRAFT_1_17_1) > 0) {
-          long[] mask = this.create117Mask();
+          LightSection[] lightSections = this.chunk.getLight();
+          long[] lightMask = createFullLightMask(lightSections.length);
           if (version.compareTo(ProtocolVersion.MINECRAFT_1_20) < 0) {
             buf.writeBoolean(true); // Trust edges.
           }
-          ProtocolTools.writeBitSet(buf, version, mask); // Skylight mask.
-          ProtocolTools.writeBitSet(buf, version, mask); // BlockLight mask.
+          ProtocolTools.writeBitSet(buf, version, lightMask); // Skylight mask.
+          ProtocolTools.writeBitSet(buf, version, lightMask); // BlockLight mask.
           ProtocolUtils.writeVarInt(buf, 0); // EmptySkylight mask.
           ProtocolUtils.writeVarInt(buf, 0); // EmptyBlockLight mask.
-          ProtocolUtils.writeVarInt(buf, this.chunk.getLight().length);
-          for (LightSection section : this.chunk.getLight()) {
+          ProtocolUtils.writeVarInt(buf, lightSections.length);
+          for (LightSection section : lightSections) {
             ProtocolUtils.writeByteArray(buf, section.getSkyLight().getData());
           }
-          ProtocolUtils.writeVarInt(buf, this.chunk.getLight().length);
-          for (LightSection section : this.chunk.getLight()) {
+          ProtocolUtils.writeVarInt(buf, lightSections.length);
+          for (LightSection section : lightSections) {
             ProtocolUtils.writeByteArray(buf, section.getBlockLight().getData());
           }
         }
@@ -306,6 +307,20 @@ public class ChunkDataPacket implements MinecraftPacket {
         .putLongArray("MOTION_BLOCKING", motionBlocking.getData())
         .putLongArray("WORLD_SURFACE", surface.getData())
         .build();
+  }
+
+  private static long[] createFullLightMask(int sectionCount) {
+    if (sectionCount <= 0) {
+      return new long[0];
+    }
+    int words = (sectionCount + 63) >>> 6;
+    long[] mask = new long[words];
+    for (int i = 0; i < words - 1; i++) {
+      mask[i] = -1L;
+    }
+    int remainder = sectionCount & 63;
+    mask[words - 1] = remainder == 0 ? -1L : (1L << remainder) - 1L;
+    return mask;
   }
 
   private long[] create117Mask() {

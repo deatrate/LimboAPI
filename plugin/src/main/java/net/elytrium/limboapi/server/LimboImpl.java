@@ -272,6 +272,13 @@ public class LimboImpl implements Limbo {
     configPackets.prepare(FinishedUpdatePacket.INSTANCE, ProtocolVersion.MINECRAFT_1_20_2);
     this.configPackets = configPackets.build();
 
+    if (Settings.IMP.MAIN.DEFAULT_SKY_LIGHT >= 0 && Settings.IMP.MAIN.DEFAULT_SKY_LIGHT <= 15) {
+      this.world.fillSkyLight(Settings.IMP.MAIN.DEFAULT_SKY_LIGHT);
+    }
+    if (Settings.IMP.MAIN.DEFAULT_BLOCK_LIGHT >= 0 && Settings.IMP.MAIN.DEFAULT_BLOCK_LIGHT <= 15) {
+      this.world.fillBlockLight(Settings.IMP.MAIN.DEFAULT_BLOCK_LIGHT);
+    }
+
     this.firstChunks = this.createFirstChunks();
     this.delayedChunks = this.createDelayedChunksPackets();
     PreparedPacket respawnPackets = this.plugin.createPreparedPacket()
@@ -457,6 +464,10 @@ public class LimboImpl implements Limbo {
       return;
     }
 
+    var previousHandler = connection.getActiveSessionHandler();
+    if (previousHandler instanceof LimboSessionHandlerImpl previousLimbo && previousLimbo != sessionHandler) {
+      previousLimbo.releaseForSwitch();
+    }
     connection.setActiveSessionHandler(connection.getState(), sessionHandler);
     if (connection.getProtocolVersion().compareTo(ProtocolVersion.MINECRAFT_1_20_2) >= 0) {
       if (connection.getState() != StateRegistry.CONFIG) {
@@ -501,7 +512,11 @@ public class LimboImpl implements Limbo {
       // requests don't have time to be processed, and an error occurs that "minecraft-encoder" doesn't exist.
       if (pipeline.get(Connections.MINECRAFT_ENCODER) != null) {
         if (this.readTimeout != null) {
-          pipeline.replace(Connections.READ_TIMEOUT, LimboProtocol.READ_TIMEOUT, new ReadTimeoutHandler(this.readTimeout, TimeUnit.MILLISECONDS));
+          if (pipeline.get(Connections.READ_TIMEOUT) != null) {
+            pipeline.replace(Connections.READ_TIMEOUT, LimboProtocol.READ_TIMEOUT, new ReadTimeoutHandler(this.readTimeout, TimeUnit.MILLISECONDS));
+          } else if (pipeline.get(LimboProtocol.READ_TIMEOUT) != null) {
+            pipeline.replace(LimboProtocol.READ_TIMEOUT, LimboProtocol.READ_TIMEOUT, new ReadTimeoutHandler(this.readTimeout, TimeUnit.MILLISECONDS));
+          }
         }
 
         boolean compressionEnabled = false;
@@ -909,7 +924,7 @@ public class LimboImpl implements Limbo {
   private CompoundBinaryTag createDimensionData(Dimension dimension, ProtocolVersion version) {
     CompoundBinaryTag.Builder details = CompoundBinaryTag.builder()
         .putBoolean("natural", false)
-        .putFloat("ambient_light", 0.0F)
+        .putFloat("ambient_light", (float) Settings.IMP.MAIN.WORLD_AMBIENT_LIGHT)
         .putBoolean("shrunk", false)
         .putBoolean("ultrawarm", false)
         .putBoolean("has_ceiling", false)
@@ -1021,7 +1036,7 @@ public class LimboImpl implements Limbo {
     joinGame.setReducedDebugInfo(this.reducedDebugInfo);
 
     String key = dimension.getKey();
-    joinGame.setDimensionInfo(new DimensionInfo(key, key, false, false, version));
+    joinGame.setDimensionInfo(new DimensionInfo(key, key, Settings.IMP.MAIN.WORLD_IS_FLAT, false, version));
     joinGame.setEnforcesSecureChat(Settings.IMP.MAIN.SEND_ENFORCE_SECURE_CHAT);
 
     CompoundBinaryTag.Builder registryContainer = CompoundBinaryTag.builder();
@@ -1542,7 +1557,7 @@ public class LimboImpl implements Limbo {
   }
 
   private PluginMessagePacket createBrandMessage(ProtocolVersion version) {
-    String brand = "LimboAPI (" + Settings.IMP.VERSION + ") -> " + this.limboName;
+    String brand = this.plugin.formatBrand(this.limboName);
     ByteBuf bufWithBrandString = Unpooled.buffer();
     if (version.compareTo(ProtocolVersion.MINECRAFT_1_8) < 0) {
       bufWithBrandString.writeCharSequence(brand, StandardCharsets.UTF_8);

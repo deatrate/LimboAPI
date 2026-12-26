@@ -29,6 +29,9 @@ public class Settings extends YamlConfig {
   @Final
   public String VERSION = BuildConstants.LIMBO_VERSION;
 
+  @Final
+  public String PROJECT_VERSION = BuildConstants.PROJECT_VERSION;
+
   @Comment({
       "Available serializers:",
       "LEGACY_AMPERSAND - \"&c&lExample &c&9Text\".",
@@ -46,7 +49,21 @@ public class Settings extends YamlConfig {
   @Comment("Don't use \\n, use {NL} for new line, and {PRFX} for prefix.")
   public static class MAIN {
 
-    public boolean CHECK_FOR_UPDATES = true;
+    public boolean CHECK_FOR_UPDATES = false;
+
+    @Comment({
+        "Brand string sent by LimboAPI to clients.",
+        "Available placeholders: {VERSION_LIMBO}, {VERSION_PROJECT}, {LIMBO_NAME}"
+    })
+    public String BRAND_NAME = "LimboAPI-{VERSION_LIMBO}({VERSION_PROJECT})";
+
+    @Comment({
+        "Restrict incoming connections to [ALLOWED_MIN_VERSION, ALLOWED_MAX_VERSION].",
+        "Clients outside this range are disconnected with MESSAGES.UNSUPPORTED_VERSION."
+    })
+    public boolean ENFORCE_ALLOWED_VERSIONS = true;
+    public String ALLOWED_MIN_VERSION = "1.21.4";
+    public String ALLOWED_MAX_VERSION = "26.1";
 
     public int MAX_CHAT_MESSAGE_LENGTH = 256;
     public int MAX_BRAND_NAME_LENGTH = 64;
@@ -91,14 +108,26 @@ public class Settings extends YamlConfig {
         "1_20, 1_20_2, 1_20_3, 1_20_5, 1_21, 1_21_2, 1_21_4, 1_21_5, 1_21_6, 1_21_7, 1_21_9, 1_21_11,",
         "26_1, 26_2, 26_3, 26_4, 26_4_1, LATEST"
     })
-    public String PREPARE_MIN_VERSION = "1_7_2";
-    public String PREPARE_MAX_VERSION = "LATEST";
+    public String PREPARE_MIN_VERSION = "1_21_4";
+    public String PREPARE_MAX_VERSION = "26_1";
 
     @Comment("Helpful if you want some plugins proceed before LimboAPI. For example, it is needed to Floodgate to replace UUID.")
     public List<String> PRE_LIMBO_PROFILE_REQUEST_PLUGINS = List.of("floodgate", "geyser");
 
     @Comment("Should reduced debug info be enabled (reduced information in F3) if there is no preference for Limbo")
     public boolean REDUCED_DEBUG_INFO = false;
+
+    @Comment("Mark limbo dimension as flat so clients use min_y as horizon instead of Y=63 dark void fog")
+    public boolean WORLD_IS_FLAT = true;
+
+    @Comment("Dimension ambient_light value (0.0 = vanilla dark, 0.35 = soft bright, 1.0 = fullbright)")
+    public double WORLD_AMBIENT_LIGHT = 0.35;
+
+    @Comment("Default sky light level applied to virtual world chunks (0..15, -1 to disable override)")
+    public int DEFAULT_SKY_LIGHT = 15;
+
+    @Comment("Default block light level applied to virtual world chunks (0..15, -1 to disable override)")
+    public int DEFAULT_BLOCK_LIGHT = 15;
 
     @Comment("Used to hide unsigned chat popup")
     public boolean SEND_ENFORCE_SECURE_CHAT = true;
@@ -135,6 +164,7 @@ public class Settings extends YamlConfig {
       public String INVALID_PING = "{PRFX}{NL}{NL}&cYour client sent invalid ping packet!";
       public String INVALID_SWITCH = "{PRFX}{NL}{NL}&cYour client sent an unexpected state switching packet!";
       public String TIME_OUT = "{PRFX}{NL}{NL}Timed out.";
+      public String UNSUPPORTED_VERSION = "Ваша версия не поддерживается";
     }
   }
 }
