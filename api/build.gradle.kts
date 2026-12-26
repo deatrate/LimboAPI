@@ -89,11 +89,13 @@ val versionStringProvider = provider {
 val copyTask by tasks.register<Copy>("generateTemplates") {
     val versionString = versionStringProvider.get()
     val projectVersionString = project.findProperty("projectVersion")?.toString() ?: "1.0.0"
+    val gitHashString = getCurrentShortRevision()
     inputs.property("version", versionString)
     inputs.property("projectVersion", projectVersionString)
+    inputs.property("gitHash", gitHashString)
     from(file("src/main/templates"))
     into(layout.buildDirectory.dir("generated/sources/templates"))
-    expand("version" to versionString, "projectVersion" to projectVersionString)
+    expand("version" to versionString, "projectVersion" to projectVersionString, "gitHash" to gitHashString)
 }
 
 sourceSets.main.configure {

@@ -32,6 +32,9 @@ public class Settings extends YamlConfig {
   @Final
   public String PROJECT_VERSION = BuildConstants.PROJECT_VERSION;
 
+  @Final
+  public String GIT_HASH = BuildConstants.GIT_HASH;
+
   @Comment({
       "Available serializers:",
       "LEGACY_AMPERSAND - \"&c&lExample &c&9Text\".",
@@ -53,9 +56,9 @@ public class Settings extends YamlConfig {
 
     @Comment({
         "Brand string sent by LimboAPI to clients.",
-        "Available placeholders: {VERSION_LIMBO}, {VERSION_PROJECT}, {LIMBO_NAME}"
+        "Available placeholders: {VERSION}, {VERSION_LIMBO}, {VERSION_PROJECT}, {GIT_HASH}, {LIMBO_NAME}"
     })
-    public String BRAND_NAME = "LimboAPI-{VERSION_LIMBO}({VERSION_PROJECT})";
+    public String BRAND_NAME = "LimboAPI-({VERSION})-(git:{GIT_HASH})";
 
     @Comment({
         "Restrict incoming connections to [ALLOWED_MIN_VERSION, ALLOWED_MAX_VERSION].",

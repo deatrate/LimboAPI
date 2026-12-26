@@ -387,8 +387,10 @@ public class LimboAPI implements LimboFactory {
       return "";
     }
     return template
+        .replace("{VERSION}", Settings.IMP.VERSION)
         .replace("{VERSION_LIMBO}", Settings.IMP.VERSION)
         .replace("{VERSION_PROJECT}", Settings.IMP.PROJECT_VERSION)
+        .replace("{GIT_HASH}", Settings.IMP.GIT_HASH)
         .replace("{LIMBO_NAME}", limboName == null ? "" : limboName);
   }
 
